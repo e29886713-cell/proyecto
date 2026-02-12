@@ -1,0 +1,120 @@
+{
+  "name": "Sistema de Materialización de Gastos",
+  "short_name": "Materialización",
+  "description": "Control de flujo de efectivo y materialización física de gastos - De Fondeado a Instalado",
+  "start_url": "/materializacion-app.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#667eea",
+  "theme_color": "#764ba2",
+  "scope": "/",
+  "lang": "es-MX",
+  "dir": "ltr",
+  "icons": [
+    {
+      "src": "icon-72.png",
+      "sizes": "72x72",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-96.png",
+      "sizes": "96x96",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-128.png",
+      "sizes": "128x128",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-144.png",
+      "sizes": "144x144",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-152.png",
+      "sizes": "152x152",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-384.png",
+      "sizes": "384x384",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "screenshot1.png",
+      "sizes": "540x720",
+      "type": "image/png"
+    },
+    {
+      "src": "screenshot2.png",
+      "sizes": "540x720",
+      "type": "image/png"
+    }
+  ],
+  "categories": [
+    "business",
+    "finance",
+    "productivity"
+  ],
+  "permissions": [
+    "camera",
+    "storage"
+  ],
+  "features": [
+    "Sistema de autenticación con aprobación de administrador",
+    "Control de flujo de efectivo por departamentos",
+    "Evidencia fotográfica de materialización",
+    "Dashboard ejecutivo con gráficas",
+    "Trazabilidad completa de gastos",
+    "Clasificación CAPEX/OPEX automática"
+  ],
+  "shortcuts": [
+    {
+      "name": "Nueva Requisición",
+      "short_name": "Requisición",
+      "description": "Crear nueva requisición de mantenimiento",
+      "url": "/materializacion-app.html#mantenimiento",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Dashboard",
+      "short_name": "Dashboard",
+      "description": "Ver dashboard ejecutivo",
+      "url": "/materializacion-app.html#direccion",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ],
+  "related_applications": [],
+  "prefer_related_applications": false
+}

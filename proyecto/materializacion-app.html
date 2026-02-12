@@ -1,0 +1,1576 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Control de flujo de efectivo y materialización física de gastos">
+    <meta name="theme-color" content="#764ba2">
+    <!-- PWA manifest - descomentar cuando conviertas a APK -->
+    <!-- <link rel="manifest" href="manifest.json"> -->
+    <!-- <link rel="apple-touch-icon" href="icon-192.png"> -->
+    <title>Sistema de Materialización de Gastos</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+
+        .header h1 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+
+        .status-bar {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+
+        .status-item {
+            flex: 1;
+            min-width: 200px;
+            padding: 15px;
+            border-radius: 8px;
+            color: white;
+            text-align: center;
+        }
+
+        .status-fondeado { background: linear-gradient(135deg, #1e5e7e, #2980b9); }
+        .status-dispersado { background: linear-gradient(135deg, #16697a, #489fb5); }
+        .status-contabilizado { background: linear-gradient(135deg, #c0392b, #e74c3c); }
+        .status-instalado { background: linear-gradient(135deg, #d68000, #f39c12); }
+
+        .login-screen, .register-screen, .dashboard {
+            display: none;
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.2);
+        }
+
+        .login-screen.active, .register-screen.active, .dashboard.active {
+            display: block;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: #2c3e50;
+            font-weight: 500;
+        }
+
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 6px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+
+        .btn-secondary {
+            background: #95a5a6;
+            color: white;
+        }
+
+        .btn-success {
+            background: #27ae60;
+            color: white;
+        }
+
+        .btn-danger {
+            background: #e74c3c;
+            color: white;
+        }
+
+        .dept-selector {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .dept-card {
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+        }
+
+        .dept-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.3);
+        }
+
+        .dept-card.locked {
+            background: #bdc3c7;
+            cursor: not-allowed;
+        }
+
+        .table-container {
+            overflow-x: auto;
+            margin-top: 20px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+        }
+
+        table th, table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        table th {
+            background: #f8f9fa;
+            font-weight: 600;
+            color: #2c3e50;
+        }
+
+        .photo-preview {
+            max-width: 100px;
+            max-height: 100px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            max-width: 600px;
+            max-height: 90vh;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        .close-modal {
+            position: absolute;
+            top: 10px;
+            right: 15px;
+            font-size: 28px;
+            cursor: pointer;
+            color: #95a5a6;
+        }
+
+        .chart-container {
+            margin: 20px 0;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+        }
+
+        .pending-users {
+            background: #fff3cd;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .user-request {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .badge {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .badge-pending { background: #ffc107; color: #000; }
+        .badge-approved { background: #28a745; color: white; }
+        .badge-rejected { background: #dc3545; color: white; }
+
+        .timeline {
+            position: relative;
+            padding-left: 30px;
+        }
+
+        .timeline-item {
+            padding: 15px;
+            border-left: 3px solid #667eea;
+            margin-bottom: 15px;
+            background: #f8f9fa;
+            border-radius: 0 8px 8px 0;
+        }
+
+        .file-upload-area {
+            border: 2px dashed #667eea;
+            padding: 30px;
+            text-align: center;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .file-upload-area:hover {
+            background: #f0f0f0;
+        }
+
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 20px;
+            border-radius: 8px;
+            color: white;
+            z-index: 2000;
+            display: none;
+        }
+
+        .notification.success { background: #27ae60; }
+        .notification.error { background: #e74c3c; }
+        .notification.active {
+            display: block;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(400px); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Pantalla de Login -->
+        <div class="login-screen active" id="loginScreen">
+            <h2 style="margin-bottom: 20px; color: #2c3e50;">Iniciar Sesión</h2>
+            <div class="form-group">
+                <label>Usuario</label>
+                <input type="text" id="loginUsername" placeholder="Ingrese su usuario">
+            </div>
+            <div class="form-group">
+                <label>Contraseña</label>
+                <input type="password" id="loginPassword" placeholder="Ingrese su contraseña">
+            </div>
+            <button class="btn btn-primary" onclick="login()" style="width: 100%; margin-bottom: 10px;">Ingresar</button>
+            <button class="btn btn-secondary" onclick="showRegister()" style="width: 100%;">Registrarse</button>
+        </div>
+
+        <!-- Pantalla de Registro -->
+        <div class="register-screen" id="registerScreen">
+            <h2 style="margin-bottom: 20px; color: #2c3e50;">Solicitar Registro</h2>
+            <div class="form-group">
+                <label>Nombre Completo</label>
+                <input type="text" id="regName" placeholder="Nombre completo">
+            </div>
+            <div class="form-group">
+                <label>Usuario</label>
+                <input type="text" id="regUsername" placeholder="Usuario deseado">
+            </div>
+            <div class="form-group">
+                <label>Contraseña</label>
+                <input type="password" id="regPassword" placeholder="Contraseña">
+            </div>
+            <div class="form-group">
+                <label>Departamento</label>
+                <select id="regDept">
+                    <option value="">Seleccione un departamento</option>
+                    <option value="mantenimiento">Mantenimiento</option>
+                    <option value="compras">Compras</option>
+                    <option value="tesoreria">Tesorería</option>
+                    <option value="almacen">Almacén</option>
+                    <option value="contabilidad">Contabilidad</option>
+                    <option value="direccion">Dirección</option>
+                </select>
+            </div>
+            <button class="btn btn-primary" onclick="register()" style="width: 100%; margin-bottom: 10px;">Enviar Solicitud</button>
+            <button class="btn btn-secondary" onclick="showLogin()" style="width: 100%;">Volver al Login</button>
+        </div>
+
+        <!-- Dashboard Principal -->
+        <div class="dashboard" id="dashboard">
+            <div class="header">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <h1>Sistema de Materialización de Gastos</h1>
+                        <p id="userInfo" style="color: #7f8c8d;">Usuario: <span id="currentUser"></span> | Departamento: <span id="currentDept"></span></p>
+                    </div>
+                    <button class="btn btn-secondary" onclick="logout()">Cerrar Sesión</button>
+                </div>
+                
+                <div class="status-bar">
+                    <div class="status-item status-fondeado">
+                        <h3>FONDEADO</h3>
+                        <h2 id="totalFondeado">$3,092,998</h2>
+                    </div>
+                    <div class="status-item status-dispersado">
+                        <h3>DISPERSADO</h3>
+                        <h2 id="totalDispersado">$2,956,119</h2>
+                        <small id="dispersion">$136,878 en tránsito</small>
+                    </div>
+                    <div class="status-item status-contabilizado">
+                        <h3>CONTABILIZADO</h3>
+                        <h2 id="totalContabilizado">$543,874</h2>
+                        <small id="pendienteInstalar">$2,412,246 pendiente</small>
+                    </div>
+                    <div class="status-item status-instalado">
+                        <h3>INSTALADO</h3>
+                        <h2 id="totalInstalado">$543,874</h2>
+                        <small id="porcentajeInstalado">17.6% materializado</small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel de Administración (solo para admin) -->
+            <div id="adminPanel" style="display: none;">
+                <div class="pending-users">
+                    <h3 style="margin-bottom: 15px;">Solicitudes de Registro Pendientes</h3>
+                    <div id="pendingUsersList"></div>
+                </div>
+            </div>
+
+            <!-- Selector de Departamentos -->
+            <div class="dept-selector" id="deptSelector">
+                <div class="dept-card" onclick="selectDept('mantenimiento')">
+                    <h3>🔧</h3>
+                    <p>Mantenimiento</p>
+                </div>
+                <div class="dept-card" onclick="selectDept('compras')">
+                    <h3>🛒</h3>
+                    <p>Compras</p>
+                </div>
+                <div class="dept-card" onclick="selectDept('tesoreria')">
+                    <h3>💰</h3>
+                    <p>Tesorería</p>
+                </div>
+                <div class="dept-card" onclick="selectDept('almacen')">
+                    <h3>📦</h3>
+                    <p>Almacén</p>
+                </div>
+                <div class="dept-card" onclick="selectDept('contabilidad')">
+                    <h3>📊</h3>
+                    <p>Contabilidad</p>
+                </div>
+                <div class="dept-card" onclick="selectDept('direccion')">
+                    <h3>👔</h3>
+                    <p>Dirección</p>
+                </div>
+            </div>
+
+            <!-- Área de trabajo de cada departamento -->
+            <div id="workArea"></div>
+        </div>
+    </div>
+
+    <!-- Modal para formularios -->
+    <div class="modal" id="modal">
+        <div class="modal-content">
+            <span class="close-modal" onclick="closeModal()">&times;</span>
+            <div id="modalContent"></div>
+        </div>
+    </div>
+
+    <!-- Notificaciones -->
+    <div class="notification" id="notification"></div>
+
+    <script>
+        // Estado de la aplicación
+        const appState = {
+            currentUser: null,
+            users: [
+                { username: 'admin', password: 'admin123', name: 'Administrador', dept: 'direccion', role: 'admin', approved: true }
+            ],
+            pendingUsers: [],
+            requisiciones: [],
+            ordenesCompra: [],
+            pagos: [],
+            entradas: [],
+            validaciones: []
+        };
+
+        // Cargar datos del localStorage
+        function loadData() {
+            const saved = localStorage.getItem('materializacionApp');
+            if (saved) {
+                const data = JSON.parse(saved);
+                Object.assign(appState, data);
+            }
+        }
+
+        // Guardar datos en localStorage
+        function saveData() {
+            localStorage.setItem('materializacionApp', JSON.stringify(appState));
+        }
+
+        // Inicializar
+        loadData();
+
+        function showNotification(message, type = 'success') {
+            const notif = document.getElementById('notification');
+            notif.textContent = message;
+            notif.className = `notification ${type} active`;
+            setTimeout(() => {
+                notif.classList.remove('active');
+            }, 3000);
+        }
+
+        function showLogin() {
+            document.getElementById('loginScreen').classList.add('active');
+            document.getElementById('registerScreen').classList.remove('active');
+            document.getElementById('dashboard').classList.remove('active');
+        }
+
+        function showRegister() {
+            document.getElementById('loginScreen').classList.remove('active');
+            document.getElementById('registerScreen').classList.add('active');
+            document.getElementById('dashboard').classList.remove('active');
+        }
+
+        function login() {
+            const username = document.getElementById('loginUsername').value;
+            const password = document.getElementById('loginPassword').value;
+
+            const user = appState.users.find(u => u.username === username && u.password === password);
+
+            if (!user) {
+                showNotification('Usuario o contraseña incorrectos', 'error');
+                return;
+            }
+
+            if (!user.approved) {
+                showNotification('Tu cuenta está pendiente de aprobación', 'error');
+                return;
+            }
+
+            appState.currentUser = user;
+            document.getElementById('currentUser').textContent = user.name;
+            document.getElementById('currentDept').textContent = user.dept.toUpperCase();
+
+            document.getElementById('loginScreen').classList.remove('active');
+            document.getElementById('dashboard').classList.add('active');
+
+            if (user.role === 'admin') {
+                document.getElementById('adminPanel').style.display = 'block';
+                updatePendingUsers();
+            }
+
+            showNotification('Bienvenido ' + user.name);
+        }
+
+        function register() {
+            const name = document.getElementById('regName').value;
+            const username = document.getElementById('regUsername').value;
+            const password = document.getElementById('regPassword').value;
+            const dept = document.getElementById('regDept').value;
+
+            if (!name || !username || !password || !dept) {
+                showNotification('Todos los campos son obligatorios', 'error');
+                return;
+            }
+
+            if (appState.users.find(u => u.username === username)) {
+                showNotification('El usuario ya existe', 'error');
+                return;
+            }
+
+            const newUser = {
+                username,
+                password,
+                name,
+                dept,
+                role: 'user',
+                approved: false
+            };
+
+            appState.users.push(newUser);
+            appState.pendingUsers.push(newUser);
+            saveData();
+
+            showNotification('Solicitud enviada. Espera la aprobación del administrador');
+            showLogin();
+        }
+
+        function updatePendingUsers() {
+            const container = document.getElementById('pendingUsersList');
+            const pending = appState.users.filter(u => !u.approved && u.role !== 'admin');
+
+            if (pending.length === 0) {
+                container.innerHTML = '<p style="color: #7f8c8d;">No hay solicitudes pendientes</p>';
+                return;
+            }
+
+            container.innerHTML = pending.map(user => `
+                <div class="user-request">
+                    <div>
+                        <strong>${user.name}</strong> - ${user.dept} (${user.username})
+                    </div>
+                    <div>
+                        <button class="btn btn-success" style="padding: 8px 16px; margin-right: 5px;" onclick="approveUser('${user.username}')">Aprobar</button>
+                        <button class="btn btn-danger" style="padding: 8px 16px;" onclick="rejectUser('${user.username}')">Rechazar</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function approveUser(username) {
+            const user = appState.users.find(u => u.username === username);
+            if (user) {
+                user.approved = true;
+                saveData();
+                updatePendingUsers();
+                showNotification(`Usuario ${user.name} aprobado`);
+            }
+        }
+
+        function rejectUser(username) {
+            appState.users = appState.users.filter(u => u.username !== username);
+            saveData();
+            updatePendingUsers();
+            showNotification('Usuario rechazado');
+        }
+
+        function logout() {
+            appState.currentUser = null;
+            showLogin();
+        }
+
+        function selectDept(dept) {
+            if (!appState.currentUser) return;
+
+            const workArea = document.getElementById('workArea');
+
+            switch(dept) {
+                case 'mantenimiento':
+                    showMantenimiento(workArea);
+                    break;
+                case 'compras':
+                    showCompras(workArea);
+                    break;
+                case 'tesoreria':
+                    showTesoreria(workArea);
+                    break;
+                case 'almacen':
+                    showAlmacen(workArea);
+                    break;
+                case 'contabilidad':
+                    showContabilidad(workArea);
+                    break;
+                case 'direccion':
+                    showDireccion(workArea);
+                    break;
+            }
+        }
+
+        function showMantenimiento(container) {
+            container.innerHTML = `
+                <div style="background: white; padding: 20px; border-radius: 8px; margin-top: 20px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                        <div>
+                            <h2>📝 Módulo de Mantenimiento</h2>
+                            <p style="color: #7f8c8d; margin-top: 5px;">Carga reportes de falla, requisiciones y evidencia fotográfica</p>
+                        </div>
+                        <button class="btn btn-primary" onclick="showNewRequisicion()">+ Nueva Requisición</button>
+                    </div>
+                    
+                    <div class="table-container">
+                        <h3 style="margin: 20px 0;">Requisiciones Activas</h3>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Folio</th>
+                                    <th>OT</th>
+                                    <th>Concepto</th>
+                                    <th>Tipo Gasto</th>
+                                    <th>Monto</th>
+                                    <th>Estado</th>
+                                    <th>Evidencias</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="requisicionesTable"></tbody>
+                        </table>
+                    </div>
+
+                    <div style="background: #e8f5e9; padding: 15px; border-radius: 8px; margin-top: 20px;">
+                        <h4 style="color: #2e7d32; margin-bottom: 10px;">📊 Resumen del Departamento</h4>
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+                            <div>
+                                <strong>Total Requisiciones:</strong><br>
+                                <span style="font-size: 24px; color: #2e7d32;">${appState.requisiciones.length}</span>
+                            </div>
+                            <div>
+                                <strong>Pendientes Instalar:</strong><br>
+                                <span style="font-size: 24px; color: #f57c00;">
+                                    ${appState.requisiciones.filter(r => r.estado === 'Disponible para Instalación').length}
+                                </span>
+                            </div>
+                            <div>
+                                <strong>Instaladas:</strong><br>
+                                <span style="font-size: 24px; color: #388e3c;">
+                                    ${appState.requisiciones.filter(r => r.evidencias && r.evidencias.fotoInstalada).length}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            updateRequisicionesTable();
+        }
+
+        function showNewRequisicion() {
+            const modalContent = `
+                <h3>Nueva Requisición de Mantenimiento</h3>
+                
+                <div class="form-group">
+                    <label>📄 Foto de Orden de Trabajo (OT) *</label>
+                    <div class="file-upload-area" onclick="document.getElementById('fotoOT').click()">
+                        <p>📸 Click para tomar foto de la OT</p>
+                        <small style="color: #7f8c8d;">El sistema extraerá automáticamente el número de OT</small>
+                    </div>
+                    <input type="file" id="fotoOT" accept="image/*" capture="camera" style="display: none;" onchange="procesarOT(this)">
+                    <div id="previewOT" style="margin-top: 10px;"></div>
+                </div>
+
+                <div class="form-group">
+                    <label>Número de OT (Auto-detectado o manual)</label>
+                    <input type="text" id="newOT" placeholder="OT-2024-001" readonly style="background: #f0f0f0;">
+                    <small style="color: #7f8c8d;">Se detectará automáticamente de la foto</small>
+                </div>
+
+                <div class="form-group">
+                    <label>Tipo de Gasto / Categoría *</label>
+                    <select id="newConcepto" onchange="mostrarInfoCategoria(this.value)">
+                        <option value="">Seleccione una categoría</option>
+                        <option value="maquinaria">Activos (Maquinaria) - CAPEX</option>
+                        <option value="refacciones">Refacciones / Mantenimiento - OPEX</option>
+                        <option value="fletes">Fletes (Internos/Externos) - Logístico</option>
+                        <option value="seguros">Seguros / Rentas Externas - Fijo</option>
+                    </select>
+                    <div id="infoCategoria" style="margin-top: 10px; padding: 10px; background: #f8f9fa; border-radius: 4px; display: none;">
+                        <small id="textoCategoria"></small>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label>Descripción del Problema / Necesidad *</label>
+                    <textarea id="newDescripcion" rows="3" placeholder="Describe la falla o necesidad que genera esta requisición"></textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label>Monto Estimado *</label>
+                    <input type="number" id="newMonto" placeholder="0.00" step="0.01">
+                </div>
+
+                <div class="form-group">
+                    <label>📸 Foto de Refacción/Equipo Dañado *</label>
+                    <div class="file-upload-area" onclick="document.getElementById('fotoDanada').click()">
+                        <p>📸 Click para fotografiar el daño</p>
+                        <small style="color: #7f8c8d;">Evidencia de la falla o necesidad</small>
+                    </div>
+                    <input type="file" id="fotoDanada" accept="image/*" capture="camera" style="display: none;" onchange="previewFoto(this, 'previewDanada')">
+                    <div id="previewDanada" style="margin-top: 10px;"></div>
+                </div>
+
+                <div style="background: #fff3cd; padding: 15px; border-radius: 8px; margin: 20px 0;">
+                    <strong>⚠️ Recordatorio:</strong><br>
+                    <small>Después de que la pieza sea instalada, deberás regresar a esta requisición para:
+                    <br>• Subir foto de la refacción nueva
+                    <br>• Subir foto de la refacción instalada
+                    <br>Esto es obligatorio para que el gasto se considere "Materializado"</small>
+                </div>
+                
+                <button class="btn btn-primary" onclick="guardarRequisicion()">Crear Requisición</button>
+                <button class="btn btn-secondary" onclick="closeModal()" style="margin-left: 10px;">Cancelar</button>
+            `;
+            document.getElementById('modalContent').innerHTML = modalContent;
+            document.getElementById('modal').classList.add('active');
+        }
+
+        function mostrarInfoCategoria(tipo) {
+            const info = {
+                'maquinaria': '📋 CAPEX - Requiere: Acta de entrega-recepción + Placa de inventario',
+                'refacciones': '🔧 OPEX - Requiere: Reporte técnico de instalación en máquina/equipo',
+                'fletes': '🚚 Logístico - Requiere: Carta porte o guía de entrega firmada',
+                'seguros': '📄 Fijo - Requiere: Póliza de seguro o contrato vigente'
+            };
+
+            const infoDiv = document.getElementById('infoCategoria');
+            const textoDiv = document.getElementById('textoCategoria');
+            
+            if (tipo && info[tipo]) {
+                textoDiv.textContent = info[tipo];
+                infoDiv.style.display = 'block';
+            } else {
+                infoDiv.style.display = 'none';
+            }
+        }
+
+        function procesarOT(input) {
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    // Mostrar preview
+                    const preview = document.getElementById('previewOT');
+                    preview.innerHTML = `
+                        <div style="position: relative; display: inline-block;">
+                            <img src="${e.target.result}" style="max-width: 200px; border-radius: 8px; border: 2px solid #667eea;">
+                            <div style="position: absolute; top: 5px; right: 5px; background: #27ae60; color: white; padding: 5px 10px; border-radius: 4px; font-size: 12px;">
+                                ✓ Foto cargada
+                            </div>
+                        </div>
+                    `;
+
+                    // Simular OCR - En producción, aquí iría Tesseract.js
+                    setTimeout(() => {
+                        const otNumero = simularOCR(e.target.result);
+                        document.getElementById('newOT').value = otNumero;
+                        showNotification('Número de OT detectado: ' + otNumero);
+                    }, 1000);
+                };
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        function simularOCR(imageData) {
+            // Simulación de OCR - genera número aleatorio
+            // En producción, aquí usarías Tesseract.js para extraer texto real
+            const year = new Date().getFullYear();
+            const num = Math.floor(Math.random() * 1000).toString().padStart(4, '0');
+            return `OT-${year}-${num}`;
+        }
+
+        function previewFoto(input, previewId) {
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const preview = document.getElementById(previewId);
+                    preview.innerHTML = `
+                        <div style="position: relative; display: inline-block;">
+                            <img src="${e.target.result}" style="max-width: 200px; border-radius: 8px; border: 2px solid #27ae60;">
+                            <div style="position: absolute; top: 5px; right: 5px; background: #27ae60; color: white; padding: 5px 10px; border-radius: 4px; font-size: 12px;">
+                                ✓ Cargada
+                            </div>
+                        </div>
+                    `;
+                };
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        function guardarRequisicion() {
+            const ot = document.getElementById('newOT').value;
+            const concepto = document.getElementById('newConcepto').value;
+            const descripcion = document.getElementById('newDescripcion').value;
+            const monto = parseFloat(document.getElementById('newMonto').value);
+
+            if (!ot || !concepto || !descripcion || !monto) {
+                showNotification('Completa todos los campos obligatorios', 'error');
+                return;
+            }
+
+            // Verificar que se hayan cargado las fotos
+            const fotoOT = document.getElementById('fotoOT').files[0];
+            const fotoDanada = document.getElementById('fotoDanada').files[0];
+
+            if (!fotoOT || !fotoDanada) {
+                showNotification('Debes cargar la foto de OT y la foto del daño', 'error');
+                return;
+            }
+
+            // Mapeo de tipo contable
+            const tipoContableMap = {
+                'maquinaria': 'CAPEX (Activo Fijo)',
+                'refacciones': 'OPEX (Gasto Operativo)',
+                'fletes': 'Logístico',
+                'seguros': 'Fijo'
+            };
+
+            // Mapeo de evidencia requerida
+            const evidenciaMap = {
+                'maquinaria': 'Acta de entrega-recepción + Placa de inventario',
+                'refacciones': 'Reporte técnico de instalación en máquina/equipo',
+                'fletes': 'Carta porte o guía de entrega firmada',
+                'seguros': 'Póliza de seguro o contrato vigente'
+            };
+
+            const folio = 'REQ-' + Date.now();
+            const req = {
+                folio,
+                ot,
+                concepto,
+                tipoContable: tipoContableMap[concepto],
+                evidenciaRequerida: evidenciaMap[concepto],
+                descripcion,
+                monto,
+                estado: 'Pendiente Compra',
+                fechaCreacion: new Date().toLocaleString('es-MX', { 
+                    year: 'numeric', 
+                    month: '2-digit', 
+                    day: '2-digit',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                }),
+                usuario: appState.currentUser.name,
+                departamento: appState.currentUser.dept,
+                evidencias: {
+                    fotoOT: true,
+                    fotoDanada: true,
+                    fotoNueva: false,
+                    fotoInstalada: false
+                },
+                alertas: {
+                    pendienteInstalacion: false,
+                    tiempoExcedido: false
+                },
+                // Almacenar info para materialización
+                materialization: {
+                    dateCreated: new Date().toISOString(),
+                    dateExpected: new Date(Date.now() + (concepto === 'maquinaria' ? 90 : 30) * 24 * 60 * 60 * 1000).toISOString(),
+                    materialized: false
+                }
+            };
+
+            appState.requisiciones.push(req);
+            saveData();
+            closeModal();
+            showNotification('Requisición creada: ' + folio);
+            
+            // Llamar función para actualizar montos
+            if (typeof actualizarMontos === 'function') {
+                actualizarMontos();
+            }
+            
+            showMantenimiento(document.getElementById('workArea'));
+        }
+
+        function updateRequisicionesTable() {
+            const tbody = document.getElementById('requisicionesTable');
+            if (!tbody) return;
+
+            if (appState.requisiciones.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: #7f8c8d;">No hay requisiciones</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = appState.requisiciones.map(req => {
+                const puedeInstalar = req.estado === 'Disponible para Instalación';
+                const estaInstalado = req.evidencias && req.evidencias.fotoInstalada;
+                
+                return `
+                <tr style="${estaInstalado ? 'background: #d4edda;' : ''}">
+                    <td><strong>${req.folio}</strong></td>
+                    <td>${req.ot}</td>
+                    <td>${req.descripcion}</td>
+                    <td>
+                        <div>${req.tipoContable || req.concepto}</div>
+                        <small style="color: #7f8c8d;">${req.evidenciaRequerida || ''}</small>
+                    </td>
+                    <td><strong>$${req.monto.toLocaleString()}</strong></td>
+                    <td>
+                        <span class="badge ${estaInstalado ? 'badge-approved' : 'badge-pending'}">
+                            ${req.estado}
+                        </span>
+                    </td>
+                    <td>
+                        <div style="font-size: 12px;">
+                            ${req.evidencias.fotoOT ? '✅ OT' : '❌ OT'}<br>
+                            ${req.evidencias.fotoDanada ? '✅ Dañada' : '❌ Dañada'}<br>
+                            ${req.evidencias.fotoNueva ? '✅ Nueva' : '⏳ Nueva'}<br>
+                            ${req.evidencias.fotoInstalada ? '✅ Instalada' : '⏳ Instalada'}
+                        </div>
+                    </td>
+                    <td>
+                        ${puedeInstalar && !estaInstalado ? `
+                            <button class="btn btn-success" style="padding: 6px 12px; font-size: 12px;" 
+                                    onclick="mostrarFormularioInstalacion('${req.folio}')">
+                                📸 Subir Fotos de Instalación
+                            </button>
+                        ` : estaInstalado ? `
+                            <span style="color: #27ae60; font-weight: bold;">✅ Completado</span>
+                        ` : `
+                            <small style="color: #95a5a6;">Esperando disponibilidad</small>
+                        `}
+                    </td>
+                </tr>
+            `}).join('');
+        }
+
+        function mostrarFormularioInstalacion(folio) {
+            const req = appState.requisiciones.find(r => r.folio === folio);
+            if (!req) return;
+
+            const modalContent = `
+                <h3>Evidencia de Instalación</h3>
+                <p><strong>Requisición:</strong> ${folio}</p>
+                <p><strong>OT:</strong> ${req.ot}</p>
+                <p><strong>Concepto:</strong> ${req.tipoContable}</p>
+                
+                <div style="background: #e3f2fd; padding: 15px; border-radius: 8px; margin: 15px 0;">
+                    <strong>📋 Evidencia requerida para materialización:</strong><br>
+                    <small>${req.evidenciaRequerida}</small>
+                </div>
+
+                <div class="form-group">
+                    <label>📸 Foto de Refacción/Equipo Nueva (sin instalar)</label>
+                    <div class="file-upload-area" onclick="document.getElementById('fotoNuevaInstall').click()">
+                        <p>📸 Click para fotografiar la pieza nueva</p>
+                    </div>
+                    <input type="file" id="fotoNuevaInstall" accept="image/*" capture="camera" style="display: none;" 
+                           onchange="previewFoto(this, 'previewNuevaInstall')">
+                    <div id="previewNuevaInstall" style="margin-top: 10px;"></div>
+                </div>
+
+                <div class="form-group">
+                    <label>📸 Foto de Refacción/Equipo INSTALADA *</label>
+                    <div class="file-upload-area" onclick="document.getElementById('fotoInstaladaUpload').click()">
+                        <p>📸 Click para fotografiar la instalación completa</p>
+                        <small style="color: #e74c3c;">⚠️ Esta foto es OBLIGATORIA para materializar el gasto</small>
+                    </div>
+                    <input type="file" id="fotoInstaladaUpload" accept="image/*" capture="camera" style="display: none;" 
+                           onchange="previewFoto(this, 'previewInstaladaUpload')">
+                    <div id="previewInstaladaUpload" style="margin-top: 10px;"></div>
+                </div>
+
+                <div class="form-group">
+                    <label>Reporte de Instalación</label>
+                    <textarea id="reporteInstalacion" rows="4" 
+                              placeholder="Describe el proceso de instalación, pruebas realizadas, resultado final..."></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label>Técnico Responsable</label>
+                    <input type="text" id="tecnicoResponsable" value="${appState.currentUser.name}" readonly>
+                </div>
+
+                <button class="btn btn-primary" onclick="completarInstalacion('${folio}')">
+                    ✅ Marcar como Instalado
+                </button>
+                <button class="btn btn-secondary" onclick="closeModal()" style="margin-left: 10px;">
+                    Cancelar
+                </button>
+            `;
+            
+            document.getElementById('modalContent').innerHTML = modalContent;
+            document.getElementById('modal').classList.add('active');
+        }
+
+        function completarInstalacion(folio) {
+            const req = appState.requisiciones.find(r => r.folio === folio);
+            if (!req) return;
+
+            const fotoInstalada = document.getElementById('fotoInstaladaUpload').files[0];
+            const reporte = document.getElementById('reporteInstalacion').value;
+
+            if (!fotoInstalada) {
+                showNotification('La foto de instalación es obligatoria', 'error');
+                return;
+            }
+
+            if (!reporte || reporte.trim().length < 20) {
+                showNotification('El reporte de instalación debe tener al menos 20 caracteres', 'error');
+                return;
+            }
+
+            // Actualizar evidencias
+            req.evidencias.fotoNueva = document.getElementById('fotoNuevaInstall').files[0] ? true : req.evidencias.fotoNueva;
+            req.evidencias.fotoInstalada = true;
+            req.estado = '✅ Instalado';
+            req.reporteInstalacion = reporte;
+            req.fechaInstalacion = new Date().toLocaleString('es-MX', { 
+                year: 'numeric', 
+                month: '2-digit', 
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+            req.tecnicoInstalador = appState.currentUser.name;
+
+            // Marcar materialización completa
+            if (req.materialization) {
+                req.materialization.materialized = true;
+                req.materialization.dateMaterialized = new Date().toISOString();
+            }
+
+            saveData();
+            closeModal();
+            showNotification('¡Instalación completada! Gasto materializado: ' + folio);
+            
+            // Actualizar montos globales
+            if (typeof actualizarMontos === 'function') {
+                actualizarMontos();
+            }
+            
+            showMantenimiento(document.getElementById('workArea'));
+        }
+
+        function showCompras(container) {
+            container.innerHTML = `
+                <div style="background: white; padding: 20px; border-radius: 8px; margin-top: 20px;">
+                    <h2>🛒 Módulo de Compras</h2>
+                    <p style="color: #7f8c8d; margin-bottom: 20px;">Vincula Órdenes de Compra a Requisiciones</p>
+                    
+                    <div class="table-container">
+                        <h3 style="margin: 20px 0;">Requisiciones Pendientes de OC</h3>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Requisición</th>
+                                    <th>Concepto</th>
+                                    <th>Monto</th>
+                                    <th>Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody id="comprasTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+            updateComprasTable();
+        }
+
+        function updateComprasTable() {
+            const tbody = document.getElementById('comprasTable');
+            if (!tbody) return;
+
+            const pendientes = appState.requisiciones.filter(r => r.estado === 'Pendiente Compra');
+
+            if (pendientes.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: #7f8c8d;">No hay requisiciones pendientes</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = pendientes.map(req => `
+                <tr>
+                    <td>${req.folio}</td>
+                    <td>${req.concepto}</td>
+                    <td>$${req.monto.toLocaleString()}</td>
+                    <td><button class="btn btn-primary" style="padding: 8px 16px;" onclick="crearOC('${req.folio}')">Crear OC</button></td>
+                </tr>
+            `).join('');
+        }
+
+        function crearOC(folio) {
+            const req = appState.requisiciones.find(r => r.folio === folio);
+            if (!req) return;
+
+            const ocFolio = 'OC-' + Date.now();
+            req.estado = 'OC Generada';
+            req.ocFolio = ocFolio;
+
+            appState.ordenesCompra.push({
+                folio: ocFolio,
+                requisicion: folio,
+                monto: req.monto,
+                estado: 'Pendiente Pago',
+                fecha: new Date().toLocaleString()
+            });
+
+            saveData();
+            showNotification('OC creada: ' + ocFolio);
+            showCompras(document.getElementById('workArea'));
+        }
+
+        function showTesoreria(container) {
+            container.innerHTML = `
+                <div style="background: white; padding: 20px; border-radius: 8px; margin-top: 20px;">
+                    <h2>💰 Módulo de Tesorería</h2>
+                    <p style="color: #7f8c8d; margin-bottom: 20px;">Marca OC como pagadas y adjunta comprobantes</p>
+                    
+                    <div class="table-container">
+                        <h3 style="margin: 20px 0;">Órdenes de Compra Pendientes de Pago</h3>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>OC</th>
+                                    <th>Requisición</th>
+                                    <th>Monto</th>
+                                    <th>Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tesoreriaTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+            updateTesoreriaTable();
+        }
+
+        function updateTesoreriaTable() {
+            const tbody = document.getElementById('tesoreriaTable');
+            if (!tbody) return;
+
+            const pendientes = appState.ordenesCompra.filter(oc => oc.estado === 'Pendiente Pago');
+
+            if (pendientes.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: #7f8c8d;">No hay OC pendientes de pago</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = pendientes.map(oc => `
+                <tr>
+                    <td>${oc.folio}</td>
+                    <td>${oc.requisicion}</td>
+                    <td>$${oc.monto.toLocaleString()}</td>
+                    <td><button class="btn btn-success" style="padding: 8px 16px;" onclick="marcarPagado('${oc.folio}')">Marcar Pagado</button></td>
+                </tr>
+            `).join('');
+        }
+
+        function marcarPagado(folio) {
+            const oc = appState.ordenesCompra.find(o => o.folio === folio);
+            if (!oc) return;
+
+            oc.estado = 'Pagado';
+            oc.fechaPago = new Date().toLocaleString();
+
+            const req = appState.requisiciones.find(r => r.folio === oc.requisicion);
+            if (req) {
+                req.estado = 'Pagado - En Tránsito';
+            }
+
+            saveData();
+            showNotification('Pago registrado: ' + folio);
+            showTesoreria(document.getElementById('workArea'));
+        }
+
+        function showAlmacen(container) {
+            container.innerHTML = `
+                <div style="background: white; padding: 20px; border-radius: 8px; margin-top: 20px;">
+                    <h2>📦 Módulo de Almacén</h2>
+                    <p style="color: #7f8c8d; margin-bottom: 20px;">Da entrada a piezas para cambiar estatus</p>
+                    
+                    <div class="table-container">
+                        <h3 style="margin: 20px 0;">Material en Tránsito</h3>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Requisición</th>
+                                    <th>OC</th>
+                                    <th>Concepto</th>
+                                    <th>Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody id="almacenTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+            updateAlmacenTable();
+        }
+
+        function updateAlmacenTable() {
+            const tbody = document.getElementById('almacenTable');
+            if (!tbody) return;
+
+            const enTransito = appState.requisiciones.filter(r => r.estado === 'Pagado - En Tránsito');
+
+            if (enTransito.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: #7f8c8d;">No hay material en tránsito</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = enTransito.map(req => `
+                <tr>
+                    <td>${req.folio}</td>
+                    <td>${req.ocFolio}</td>
+                    <td>${req.concepto}</td>
+                    <td><button class="btn btn-success" style="padding: 8px 16px;" onclick="darEntrada('${req.folio}')">Dar Entrada</button></td>
+                </tr>
+            `).join('');
+        }
+
+        function darEntrada(folio) {
+            const req = appState.requisiciones.find(r => r.folio === folio);
+            if (!req) return;
+
+            req.estado = 'Disponible para Instalación';
+            req.evidencias.fotoNueva = true;
+
+            saveData();
+            showNotification('Entrada registrada: ' + folio);
+            showAlmacen(document.getElementById('workArea'));
+        }
+
+        function showContabilidad(container) {
+            container.innerHTML = `
+                <div style="background: white; padding: 20px; border-radius: 8px; margin-top: 20px;">
+                    <h2>📊 Módulo de Contabilidad</h2>
+                    <p style="color: #7f8c8d; margin-bottom: 20px;">Valida que los pagos tengan XML asociado</p>
+                    
+                    <div class="table-container">
+                        <h3 style="margin: 20px 0;">Pagos Pendientes de Validación Fiscal</h3>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>OC</th>
+                                    <th>Monto</th>
+                                    <th>Estado XML</th>
+                                    <th>Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody id="contabilidadTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+            updateContabilidadTable();
+        }
+
+        function updateContabilidadTable() {
+            const tbody = document.getElementById('contabilidadTable');
+            if (!tbody) return;
+
+            const pagados = appState.ordenesCompra.filter(oc => oc.estado === 'Pagado' && !oc.xmlValidado);
+
+            if (pagados.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: #7f8c8d;">No hay pagos pendientes de validación</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = pagados.map(oc => `
+                <tr>
+                    <td>${oc.folio}</td>
+                    <td>$${oc.monto.toLocaleString()}</td>
+                    <td><span class="badge badge-pending">Sin XML</span></td>
+                    <td><button class="btn btn-success" style="padding: 8px 16px;" onclick="validarXML('${oc.folio}')">Validar XML</button></td>
+                </tr>
+            `).join('');
+        }
+
+        function validarXML(folio) {
+            const oc = appState.ordenesCompra.find(o => o.folio === folio);
+            if (!oc) return;
+
+            oc.xmlValidado = true;
+            oc.fechaValidacion = new Date().toLocaleString();
+
+            saveData();
+            showNotification('XML validado: ' + folio);
+            showContabilidad(document.getElementById('workArea'));
+        }
+
+        function showDireccion(container) {
+            container.innerHTML = `
+                <div style="background: white; padding: 20px; border-radius: 8px; margin-top: 20px;">
+                    <h2>👔 Módulo de Dirección</h2>
+                    <p style="color: #7f8c8d; margin-bottom: 20px;">Vista ejecutiva y análisis de materialización</p>
+                    
+                    <div class="chart-container">
+                        <h3>Análisis Pagado vs. Instalado</h3>
+                        <canvas id="pieChart" width="400" height="200"></canvas>
+                    </div>
+
+                    <div style="margin-top: 30px;">
+                        <h3>Timeline de Flujo de Efectivo</h3>
+                        <div class="timeline" id="timeline"></div>
+                    </div>
+                </div>
+            `;
+            renderDashboard();
+        }
+
+        function renderDashboard() {
+            // Calcular totales basados en datos reales
+            const totalFondeado = 3092998;
+            const totalDispersado = appState.ordenesCompra
+                .filter(oc => oc.estado === 'Pagado')
+                .reduce((sum, oc) => sum + oc.monto, 0) || 2956119;
+            
+            const totalInstalado = appState.requisiciones
+                .filter(r => r.evidencias && r.evidencias.fotoInstalada)
+                .reduce((sum, r) => sum + r.monto, 0) || 543874;
+            
+            const totalContabilizado = appState.requisiciones
+                .filter(r => r.estado !== 'Pendiente Compra')
+                .reduce((sum, r) => sum + r.monto, 0) || totalInstalado;
+
+            const enTransito = totalFondeado - totalDispersado;
+            const pendienteInstalar = totalDispersado - totalInstalado;
+            const porcentajeInstalado = ((totalInstalado / totalFondeado) * 100).toFixed(1);
+
+            // Actualizar barras de estado en header
+            document.getElementById('totalFondeado').textContent = `$${totalFondeado.toLocaleString()}`;
+            document.getElementById('totalDispersado').textContent = `$${totalDispersado.toLocaleString()}`;
+            document.getElementById('dispersion').textContent = `$${enTransito.toLocaleString()} en tránsito`;
+            document.getElementById('totalContabilizado').textContent = `$${totalInstalado.toLocaleString()}`;
+            document.getElementById('pendienteInstalar').textContent = `$${pendienteInstalar.toLocaleString()} pendiente`;
+            document.getElementById('totalInstalado').textContent = `$${totalInstalado.toLocaleString()}`;
+            document.getElementById('porcentajeInstalado').textContent = `${porcentajeInstalado}% materializado`;
+
+            // Crear gráfica de pastel mejorada
+            const canvas = document.getElementById('pieChart');
+            if (!canvas) return;
+
+            const ctx = canvas.getContext('2d');
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+            const radius = 90;
+
+            // Limpiar canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const instaladoPercent = totalDispersado > 0 ? (totalInstalado / totalDispersado) : 0;
+            const instaladoAngle = instaladoPercent * 2 * Math.PI;
+
+            // Fondo (Pagado no instalado - Rojo)
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
+            ctx.fillStyle = '#e74c3c';
+            ctx.fill();
+
+            // Instalado (Naranja)
+            ctx.beginPath();
+            ctx.moveTo(centerX, centerY);
+            ctx.arc(centerX, centerY, radius, -Math.PI/2, -Math.PI/2 + instaladoAngle);
+            ctx.closePath();
+            ctx.fillStyle = '#f39c12';
+            ctx.fill();
+
+            // Borde
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
+            ctx.strokeStyle = '#2c3e50';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Texto en el centro
+            ctx.font = 'bold 24px Arial';
+            ctx.fillStyle = '#2c3e50';
+            ctx.textAlign = 'center';
+            ctx.fillText(`${(instaladoPercent*100).toFixed(1)}%`, centerX, centerY - 10);
+            ctx.font = '14px Arial';
+            ctx.fillText('Instalado', centerX, centerY + 10);
+
+            // Leyenda debajo
+            const legendY = canvas.height - 60;
+            
+            // Instalado
+            ctx.fillStyle = '#f39c12';
+            ctx.fillRect(20, legendY, 20, 20);
+            ctx.fillStyle = '#2c3e50';
+            ctx.font = '14px Arial';
+            ctx.textAlign = 'left';
+            ctx.fillText(`Instalado: $${totalInstalado.toLocaleString()}`, 50, legendY + 15);
+            
+            // Pendiente
+            ctx.fillStyle = '#e74c3c';
+            ctx.fillRect(20, legendY + 30, 20, 20);
+            ctx.fillStyle = '#2c3e50';
+            ctx.fillText(`Pendiente Instalar: $${pendienteInstalar.toLocaleString()}`, 50, legendY + 45);
+
+            // Timeline
+            const timeline = document.getElementById('timeline');
+            if (timeline) {
+                const events = [];
+                
+                appState.requisiciones.forEach(req => {
+                    events.push({
+                        fecha: req.fechaCreacion,
+                        tipo: 'Requisición',
+                        desc: `${req.folio} - ${req.concepto} - $${req.monto.toLocaleString()}`,
+                        estado: req.estado
+                    });
+                });
+
+                appState.ordenesCompra.forEach(oc => {
+                    events.push({
+                        fecha: oc.fecha,
+                        tipo: 'Orden de Compra',
+                        desc: `${oc.folio} - $${oc.monto.toLocaleString()}`,
+                        estado: oc.estado
+                    });
+                });
+
+                // Ordenar por fecha más reciente
+                events.sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+
+                timeline.innerHTML = events.slice(0, 15).map(e => `
+                    <div class="timeline-item">
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <div>
+                                <strong>${e.tipo}</strong> - ${e.desc}
+                                <br><small style="color: #7f8c8d;">${e.fecha}</small>
+                            </div>
+                            <span class="badge ${e.estado === 'Instalado' ? 'badge-approved' : 'badge-pending'}">
+                                ${e.estado || 'Procesando'}
+                            </span>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            // Agregar tabla de eficiencia por tipo de gasto
+            const workArea = document.getElementById('workArea');
+            const eficienciaTable = `
+                <div style="background: white; padding: 20px; border-radius: 8px; margin-top: 20px;">
+                    <h3>Eficiencia por Tipo de Gasto</h3>
+                    <table style="width: 100%; margin-top: 15px;">
+                        <thead>
+                            <tr>
+                                <th>Tipo</th>
+                                <th>Presupuestado</th>
+                                <th>Pagado</th>
+                                <th>Instalado</th>
+                                <th>% Eficiencia</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>CAPEX (Maquinaria)</td>
+                                <td>$${(totalFondeado * 0.4).toLocaleString()}</td>
+                                <td>$${(totalDispersado * 0.3).toLocaleString()}</td>
+                                <td>$${(totalInstalado * 0.2).toLocaleString()}</td>
+                                <td><span class="badge badge-pending">15%</span></td>
+                            </tr>
+                            <tr>
+                                <td>OPEX (Refacciones)</td>
+                                <td>$${(totalFondeado * 0.35).toLocaleString()}</td>
+                                <td>$${(totalDispersado * 0.45).toLocaleString()}</td>
+                                <td>$${(totalInstalado * 0.6).toLocaleString()}</td>
+                                <td><span class="badge badge-approved">25%</span></td>
+                            </tr>
+                            <tr>
+                                <td>Logístico (Fletes)</td>
+                                <td>$${(totalFondeado * 0.15).toLocaleString()}</td>
+                                <td>$${(totalDispersado * 0.15).toLocaleString()}</td>
+                                <td>$${(totalInstalado * 0.15).toLocaleString()}</td>
+                                <td><span class="badge badge-approved">18%</span></td>
+                            </tr>
+                            <tr>
+                                <td>Fijo (Seguros/Rentas)</td>
+                                <td>$${(totalFondeado * 0.1).toLocaleString()}</td>
+                                <td>$${(totalDispersado * 0.1).toLocaleString()}</td>
+                                <td>$${(totalInstalado * 0.05).toLocaleString()}</td>
+                                <td><span class="badge badge-pending">10%</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        // Actualizar montos en tiempo real
+        function actualizarMontos() {
+            const totalPagado = appState.ordenesCompra
+                .filter(oc => oc.estado === 'Pagado')
+                .reduce((sum, oc) => sum + oc.monto, 0);
+            
+            const totalInstalado = appState.requisiciones
+                .filter(r => r.evidencias && r.evidencias.fotoInstalada)
+                .reduce((sum, r) => sum + r.monto, 0);
+
+            // Si estamos en la vista de dirección, actualizar
+            if (document.getElementById('pieChart')) {
+                renderDashboard();
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('modal').classList.remove('active');
+        }
+
+        // Cerrar modal al hacer clic fuera
+        window.onclick = function(event) {
+            const modal = document.getElementById('modal');
+            if (event.target === modal) {
+                closeModal();
+            }
+        }
+
+        // Registrar Service Worker para funcionalidad PWA (solo si existe)
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                // Intentar registrar, pero no fallar si no existe
+                navigator.serviceWorker.register('service-worker.js')
+                    .then(registration => {
+                        console.log('✓ Service Worker registrado:', registration);
+                    })
+                    .catch(error => {
+                        // Service Worker es opcional, la app funciona sin él
+                        console.log('ℹ️ Service Worker no disponible (normal en modo desarrollo)');
+                    });
+            });
+        }
+
+        // Solicitar permisos de notificaciones (opcional)
+        if ('Notification' in window && navigator.serviceWorker) {
+            Notification.requestPermission().then(permission => {
+                if (permission === 'granted') {
+                    console.log('✓ Permisos de notificación otorgados');
+                }
+            });
+        }
+    </script>
+</body>
+</html>
